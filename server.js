@@ -170,7 +170,13 @@ async function fetchLiveCryptoTicker() {
 // =============================================================================
 // PERSISTENT ATOMIC JSON STORAGE (Pure Local JSON Persistence — Zero External DB)
 // =============================================================================
-const DATA_FILE = path.resolve(__dirname, process.env.DATA_FILE || "./data.json");
+const DATA_DIR = process.env.DATA_DIR || "/data";
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+const DATA_FILE = path.join(DATA_DIR, "data.json");
 
 function createDefaultStore() {
   return {
@@ -212,31 +218,50 @@ function createDefaultStore() {
 }
 
 function loadStore() {
-  try {
-    if (!fs.existsSync(DATA_FILE)) {
-      const init = createDefaultStore();
-      saveStore(init);
-      return init;
-    }
-    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8") || "{}");
-    const def = createDefaultStore();
-    return {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-      loans: Array.isArray(parsed.loans) ? parsed.loans : [],
-      cards: Array.isArray(parsed.cards) ? parsed.cards : [],
-      investments: Array.isArray(parsed.investments) ? parsed.investments : [],
-      tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
-      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-      loginLogs: Array.isArray(parsed.loginLogs) ? parsed.loginLogs : [],
-      settings: parsed.settings ? { ...def.settings, ...parsed.settings, investmentConfig: { ...def.settings.investmentConfig, ...(parsed.settings.investmentConfig || {}) } } : def.settings
-    };
-  } catch (err) {
-    console.error("[Capitaiora JSON Store] Recovery reset:", err.message);
+function loadStore() {
+  if (!fs.existsSync(DATA_FILE)) {
     const init = createDefaultStore();
     saveStore(init);
     return init;
   }
+
+  let parsed;
+
+  try {
+    parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8") || "{}");
+  } catch (err) {
+    console.error(
+      "[Capitaiora JSON Store] Database read/parse failure:",
+      err.message
+    );
+
+    throw new Error(
+      "Database could not be loaded. Original data has been preserved."
+    );
+  }
+
+  const def = createDefaultStore();
+
+  return {
+    users: Array.isArray(parsed.users) ? parsed.users : [],
+    transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+    loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+    cards: Array.isArray(parsed.cards) ? parsed.cards : [],
+    investments: Array.isArray(parsed.investments) ? parsed.investments : [],
+    tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+    auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+    loginLogs: Array.isArray(parsed.loginLogs) ? parsed.loginLogs : [],
+    settings: parsed.settings
+      ? {
+          ...def.settings,
+          ...parsed.settings,
+          investmentConfig: {
+            ...def.settings.investmentConfig,
+            ...(parsed.settings.investmentConfig || {})
+          }
+        }
+      : def.settings
+  };
 }
 
 function saveStore(data) {
