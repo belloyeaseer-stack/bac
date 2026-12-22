@@ -217,7 +217,7 @@ function createDefaultStore() {
   };
 }
 
-function loadStore() {
+
 function loadStore() {
   if (!fs.existsSync(DATA_FILE)) {
     const init = createDefaultStore();
